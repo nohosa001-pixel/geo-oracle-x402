@@ -23,7 +23,7 @@ import httpx
 from app.core.observability import log_event
 
 MAX_FEDERATION_HOPS = int(os.getenv("MAX_FEDERATION_HOPS", "2"))
-SISTER_TIMEOUT_SEC = float(os.getenv("SISTER_TIMEOUT_SEC", "4.0"))
+SISTER_TIMEOUT_SEC = float(os.getenv("SISTER_TIMEOUT_SEC", "10.0"))
 SISTER_CACHE_TTL_SEC = float(os.getenv("SISTER_CACHE_TTL_SEC", "300.0"))
 
 SISTER_URLS: Dict[str, str] = {
@@ -90,7 +90,14 @@ async def query_minerals_sister(
 
     try:
         async with httpx.AsyncClient(timeout=SISTER_TIMEOUT_SEC) as client:
-            resp = await client.get(f"{base}/status", headers=_federation_headers(hop_count, trace_id))
+            for attempt in range(2):
+                try:
+                    resp = await client.get(f"{base}/status", headers=_federation_headers(hop_count, trace_id))
+                    break
+                except (httpx.TimeoutException, httpx.ConnectError):
+                    if attempt == 1:
+                        raise
+                    await asyncio.sleep(0.3)
             resp.raise_for_status()
             data = resp.json()
             brain = data.get("elizaos_brain") or {}
@@ -107,7 +114,7 @@ async def query_minerals_sister(
             _SISTER_CACHE[cache_key] = (now, result)
             return result
     except Exception as exc:
-        log_event("sister_federation_fallback", severity="WARNING", sister="minerals", error=str(exc))
+        log_event("sister_federation_fallback", severity="WARNING", sister="minerals", error=f"{type(exc).__name__}: {exc}")
         return {
             "sister": "minerals-oracle-x402",
             "status": "DEGRADED_FALLBACK",
@@ -140,7 +147,14 @@ async def query_eudr_sister(
 
     try:
         async with httpx.AsyncClient(timeout=SISTER_TIMEOUT_SEC) as client:
-            resp = await client.get(f"{base}/api/v1/brain/status", headers=_federation_headers(hop_count, trace_id))
+            for attempt in range(2):
+                try:
+                    resp = await client.get(f"{base}/api/v1/brain/status", headers=_federation_headers(hop_count, trace_id))
+                    break
+                except (httpx.TimeoutException, httpx.ConnectError):
+                    if attempt == 1:
+                        raise
+                    await asyncio.sleep(0.3)
             resp.raise_for_status()
             data = resp.json()
             result = {
@@ -156,7 +170,7 @@ async def query_eudr_sister(
             _SISTER_CACHE[cache_key] = (now, result)
             return result
     except Exception as exc:
-        log_event("sister_federation_fallback", severity="WARNING", sister="eudr", error=str(exc))
+        log_event("sister_federation_fallback", severity="WARNING", sister="eudr", error=f"{type(exc).__name__}: {exc}")
         return {
             "sister": "eudr-compliance-agent",
             "status": "DEGRADED_FALLBACK",
