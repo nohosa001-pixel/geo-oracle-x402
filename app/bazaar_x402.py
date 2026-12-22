@@ -60,7 +60,13 @@ def mount_bazaar_x402_middleware(app: FastAPI) -> bool:
                 ),
                 mime_type="application/json",
                 extensions=declare_discovery_extension(
-                    input={"asset_id": "DC-SINGAPORE-SG", "use_live_feed": True},
+                    input={
+                        "asset_id": "DC-SINGAPORE-SG",
+                        "asset_type": "DATA_CENTER",
+                        "latitude": 1.3521,
+                        "longitude": 103.8198,
+                        "use_live_feed": True,
+                    },
                     body_type="json",
                     output=OutputConfig(
                         example={

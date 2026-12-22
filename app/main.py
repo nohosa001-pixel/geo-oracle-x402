@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from pydantic import Field
 
 from app.core.observability import SlidingWindowRateLimiter, log_event
 
@@ -383,7 +384,13 @@ async def get_google_ap2_manifest():
     }
 
 
-_GEO_CANONICAL_BASE = "https://geo-oracle-x402-7qxtp3324q-du.a.run.app"
+_GEO_CANONICAL_BASE = "https://geo-oracle-x402-212942243360.asia-northeast3.run.app"
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """Suppress browser 404 noise on /favicon.ico."""
+    return Response(status_code=204)
 
 
 @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse, tags=["Agent Standards"], include_in_schema=False)
@@ -414,11 +421,12 @@ async def serve_sitemap_xml():
         ("/.well-known/ap2.json", "0.9", "weekly"),
         ("/v1/infrastructure/catalog", "0.95", "daily"),
         ("/v1/infrastructure/assets", "0.95", "daily"),
+        ("/mcp/tools", "0.9", "daily"),
         ("/docs", "0.8", "weekly"),
         ("/health", "0.7", "hourly"),
     ]
     entries = "\n".join(
-        f"  <url>\n    <loc>{_GEO_CANONICAL_BASE}{path}</loc>\n    <lastmod>2026-11-22</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>"
+        f"  <url>\n    <loc>{_GEO_CANONICAL_BASE}{path}</loc>\n    <lastmod>2026-12-22</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>"
         for path, prio, freq in urls
     )
     xml = (
@@ -430,20 +438,20 @@ async def serve_sitemap_xml():
     return Response(content=xml, media_type="application/xml")
 
 
-@app.post("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"])
-async def bazaar_assess_infra(req: dict):
-    """x402 v2 CDP Facilitator + Bazaar-discoverable Physical Infrastructure Risk Oracle ($0.005 USDC on Base/Polygon/Arbitrum/Solana)."""
-    asset_id = str(req.get("asset_id") or "DC-SINGAPORE-SG")
-    assess_req = InfrastructureAssessRequest(
-        asset_id=asset_id,
-        asset_type=req.get("asset_type"),
-        latitude=req.get("latitude"),
-        longitude=req.get("longitude"),
-        commodity=req.get("commodity"),
-        use_live_feed=bool(req.get("use_live_feed", True)),
+class BazaarAssessRequest(InfrastructureAssessRequest):
+    """Pydantic request model for x402 v2 Bazaar endpoint with sensible default asset_id."""
+
+    asset_id: str = Field(
+        default="DC-SINGAPORE-SG",
+        description="Asset ID (e.g. DC-SINGAPORE-SG from /v1/infrastructure/assets, or custom ID)",
     )
+
+
+@app.post("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"])
+async def bazaar_assess_infra(req: BazaarAssessRequest):
+    """x402 v2 CDP Facilitator + Bazaar-discoverable Physical Infrastructure Risk Oracle ($0.005 USDC on Base/Polygon/Arbitrum/Solana)."""
     return await _run_infrastructure_assessment(
-        req=assess_req,
+        req=req,
         fee_paid=0.005,
         settlement_network="CDP_BAZAAR_X402_V2",
         preview=False,
