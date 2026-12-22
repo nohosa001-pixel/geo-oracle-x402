@@ -25,9 +25,12 @@ from app.core.x402_verifier import (
 from app.sync.data_registry import LiveDataRegistry
 from app.sync.scheduler import DataSyncScheduler
 
+from app.bazaar_x402 import mount_bazaar_x402_middleware
 from app.oracles.infrastructure.router import (
     CLIMATE_ORACLE_URL,
     SEISMIC_ORACLE_URL,
+    InfrastructureAssessRequest,
+    _run_infrastructure_assessment,
     router as infrastructure_router,
 )
 from app.oracles.rf_coverage.router import router as rf_router
@@ -79,8 +82,12 @@ app.add_middleware(
         "X-402-Rejection-Reason",
         "X-RateLimit-Remaining",
         "Retry-After",
+        "PAYMENT-REQUIRED",
+        "PAYMENT-RESPONSE",
     ],
 )
+
+mount_bazaar_x402_middleware(app)
 
 preview_rate_limiter = SlidingWindowRateLimiter(
     max_requests=int(os.getenv("PREVIEW_RATE_LIMIT_PER_MIN", "30")),
@@ -423,18 +430,38 @@ async def serve_sitemap_xml():
     return Response(content=xml, media_type="application/xml")
 
 
+@app.post("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"])
+async def bazaar_assess_infra(req: dict):
+    """x402 v2 CDP Facilitator + Bazaar-discoverable Physical Infrastructure Risk Oracle ($0.005 USDC on Base/Polygon/Arbitrum/Solana)."""
+    asset_id = str(req.get("asset_id") or "DC-SINGAPORE-SG")
+    assess_req = InfrastructureAssessRequest(
+        asset_id=asset_id,
+        asset_type=req.get("asset_type"),
+        latitude=req.get("latitude"),
+        longitude=req.get("longitude"),
+        commodity=req.get("commodity"),
+        use_live_feed=bool(req.get("use_live_feed", True)),
+    )
+    return await _run_infrastructure_assessment(
+        req=assess_req,
+        fee_paid=0.005,
+        settlement_network="CDP_BAZAAR_X402_V2",
+        preview=False,
+    )
+
+
 @app.api_route("/.well-known/x402", methods=["GET", "HEAD"], tags=["Agent Standards"])
 @app.api_route("/.well-known/x402.json", methods=["GET", "HEAD"], tags=["Agent Standards"])
 async def get_x402_manifest():
     """Machine-readable x402 payment & pricing discovery manifest."""
     return {
-        "x402Version": 1,
+        "x402Version": 2,
         "service": "geo-oracle-x402",
         "name": "A.GRID Earth Physical Infrastructure Risk Hub",
-        "version": "3.0.0",
+        "version": "3.1.0",
         "base_url": _GEO_CANONICAL_BASE,
         "settlement": {
-            "networks": ["solana", "polygon", "base", "arbitrum", "ethereum"],
+            "networks": ["eip155:8453", "eip155:137", "eip155:42161", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"],
             "currency": "USDC",
             "evm_recipient": ORACLE_RECIPIENT_WALLET,
             "solana_vault": SOLANA_ORACLE_VAULT,
@@ -446,6 +473,7 @@ async def get_x402_manifest():
             {"method": "POST", "path": "/v1/infrastructure/preview"},
         ],
         "paid_endpoints": [
+            {"method": "POST", "path": "/api/v1/bazaar/assess-infra", "price_usdc": 0.005},
             {"method": "POST", "path": "/v1/infrastructure/assess", "price_usdc": 0.015},
             {"method": "POST", "path": "/v1/terrain/analyze", "price_usdc": 0.005},
             {"method": "POST", "path": "/v1/weather/analyze", "price_usdc": 0.005},

@@ -20,9 +20,9 @@ def test_geo_discovery_standards():
     r_x402 = client.get("/.well-known/x402.json")
     assert r_x402.status_code == 200
     data = r_x402.json()
-    assert data["x402Version"] == 1
+    assert data["x402Version"] == 2
     assert data["service"] == "geo-oracle-x402"
-    assert len(data["paid_endpoints"]) == 4
+    assert len(data["paid_endpoints"]) >= 5
 
     r_card = client.get("/.well-known/agent-card.json")
     assert r_card.status_code == 200

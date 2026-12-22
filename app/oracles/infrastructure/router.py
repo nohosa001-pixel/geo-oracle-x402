@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from app.brain.security_gate_bridge import security_gate_bridge
 from app.core.base_schemas import X402PaymentRequirement
+from app.core.cleanweb_intel_feed import fetch_cleanweb_disruption_alerts
 from app.core.live_earth_feeds import (
     compute_wet_bulb_celsius,
     fetch_live_elevation,
@@ -454,6 +455,15 @@ async def _run_infrastructure_assessment(
         bcbs_flags.append("LIMITED_SATCOM_FAILOVER")
     if seismic["status"] != "OK" or climate["status"] != "OK":
         bcbs_flags.append("SUBORACLE_CONTINGENCY_FALLBACK_ACTIVE")
+
+    cleanweb_alerts = await fetch_cleanweb_disruption_alerts(
+        asset_id=req.asset_id,
+        asset_type=asset_type,
+        asset_name=asset_name,
+        commodity=commodity,
+    )
+    if cleanweb_alerts.get("matched_count", 0) > 0:
+        bcbs_flags.append("CLEANWEB_LIVE_DISRUPTION_NEWS_PRESENT")
     if eonet_data.get("wildfires_nearby", 0) > 0:
         bcbs_flags.append("ACTIVE_NASA_WILDFIRE_PROXIMITY")
     if eonet_data.get("storms_nearby", 0) > 0:
@@ -544,6 +554,7 @@ async def _run_infrastructure_assessment(
             },
             "seismic": seismic,
             "climate": climate,
+            "cleanweb_news_disruption_alerts": cleanweb_alerts,
             **({"sister_domain_oracle": sister_domain} if sister_domain is not None else {}),
         },
         "data_provenance": {
@@ -557,6 +568,7 @@ async def _run_infrastructure_assessment(
             "connectivity": "ORBITAL_SHELL_PHYSICS_AND_DEM_HORIZON",
             "seismic": f"LIVE_CLOUD_RUN_SUBORACLE ({seismic['status']})",
             "climate": f"LIVE_CLOUD_RUN_SUBORACLE ({climate['status']})",
+            "cleanweb_news_intel": cleanweb_alerts.get("source", "CLEANWEB_QUARANTINED_GCS"),
             **(
                 {"sister_domain_oracle": f"A.GRID_FEDERATION ({sister_domain['sister']}:{sister_domain['status']})"}
                 if sister_domain is not None
