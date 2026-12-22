@@ -40,3 +40,32 @@ def test_geo_discovery_standards():
     r_ok = client.post("/api/v1/bazaar/assess-infra", json={"asset_id": "DC-SINGAPORE-SG", "use_live_feed": False})
     assert r_ok.status_code == 200
     assert r_ok.json()["asset"]["asset_id"] == "DC-SINGAPORE-SG"
+
+    # /health must expose settlement_capabilities (nonce_store_mode, facilitator_mode, bazaar_v2_active)
+    r_health = client.get("/health")
+    assert r_health.status_code == 200
+    caps = r_health.json()["settlement_capabilities"]
+    assert caps["nonce_store_mode"] in ("in_memory", "redis")
+    assert caps["facilitator_mode"] in ("local_cryptographic", "cdp", "custom_url")
+    assert isinstance(caps["bazaar_v2_active"], bool)
+
+
+def test_facilitator_hook_dynamic_toggle(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.core.x402_verifier import X402Verifier
+
+    monkeypatch.setenv("X402_ENABLE_FACILITATOR", "true")
+    monkeypatch.setenv("X402_FACILITATOR_URL", "https://facilitator.example/verify")
+
+    ok_resp = MagicMock(status_code=200)
+    ok_resp.json.return_value = {"verified": True}
+    monkeypatch.setattr("httpx.post", lambda *args, **kwargs: ok_resp)
+    ok, msg = X402Verifier._verify_facilitator_settlement({"nonce": "x402_1"}, "base")
+    assert ok is True
+    assert "verified" in msg.lower()
+
+    fail_resp = MagicMock(status_code=402)
+    monkeypatch.setattr("httpx.post", lambda *args, **kwargs: fail_resp)
+    ok2, msg2 = X402Verifier._verify_facilitator_settlement({"nonce": "x402_1"}, "base")
+    assert ok2 is False
+    assert "402" in msg2

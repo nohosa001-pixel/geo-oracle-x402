@@ -48,20 +48,58 @@ class X402Verifier:
     """
 
     @classmethod
+    def get_settlement_capabilities(cls) -> Dict[str, Any]:
+        """Returns live x402 facilitator and anti-replay nonce store configuration."""
+        facilitator_enabled = os.getenv("X402_ENABLE_FACILITATOR", "false").lower() == "true"
+        has_cdp = bool(os.getenv("CDP_API_KEY_ID") and os.getenv("CDP_API_KEY_SECRET"))
+        custom_url = os.getenv("X402_FACILITATOR_URL", "").strip()
+        if not facilitator_enabled:
+            facilitator_mode = "local_cryptographic"
+        elif has_cdp and not custom_url:
+            facilitator_mode = "cdp"
+        else:
+            facilitator_mode = "custom_url"
+        return {
+            "facilitator_enabled": facilitator_enabled,
+            "facilitator_mode": facilitator_mode,
+            "cdp_credentials_configured": has_cdp,
+            "nonce_store_mode": get_nonce_store().mode,
+        }
+
+    @classmethod
     def _verify_facilitator_settlement(cls, payload_data: Dict[str, Any], network: str) -> Tuple[bool, str]:
-        """Optional external x402 Facilitator verification hook (enabled via X402_ENABLE_FACILITATOR=true)."""
-        if not X402_ENABLE_FACILITATOR:
+        """External x402 Facilitator verification hook (enabled via X402_ENABLE_FACILITATOR=true).
+        Supports Coinbase CDP Facilitator when CDP_API_KEY_ID/SECRET are set, or X402_FACILITATOR_URL.
+        """
+        if os.getenv("X402_ENABLE_FACILITATOR", "false").lower() != "true":
             return True, "Facilitator verification disabled (local cryptographic mode)"
         try:
             import httpx
 
+            target_url = os.getenv("X402_FACILITATOR_URL", X402_FACILITATOR_URL).strip()
+            headers: Dict[str, str] = {"Content-Type": "application/json"}
+            if os.getenv("CDP_API_KEY_ID") and os.getenv("CDP_API_KEY_SECRET") and not os.getenv("X402_FACILITATOR_URL"):
+                try:
+                    from cdp.x402 import create_facilitator_config
+
+                    cfg = create_facilitator_config()
+                    if isinstance(cfg, dict) and cfg.get("url"):
+                        target_url = f"{cfg['url'].rstrip('/')}/verify"
+                    elif getattr(cfg, "url", None):
+                        target_url = f"{str(cfg.url).rstrip('/')}/verify"
+                except Exception:
+                    pass
+
             resp = httpx.post(
-                X402_FACILITATOR_URL,
+                target_url,
                 json={"network": network, "payment": payload_data},
+                headers=headers,
                 timeout=3.0,
             )
-            if resp.status_code == 200 and resp.json().get("verified", False):
-                return True, "Facilitator settlement verified"
+            if resp.status_code == 200:
+                body = resp.json()
+                if body.get("verified", False) or body.get("isValid", False):
+                    return True, "Facilitator settlement verified"
             return False, f"Facilitator rejected payment (HTTP {resp.status_code})"
         except Exception as exc:
             return False, f"Facilitator verification unreachable: {exc}"

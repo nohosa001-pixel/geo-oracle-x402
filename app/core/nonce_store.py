@@ -14,6 +14,8 @@ from typing import Any, Dict, Optional, Protocol
 
 
 class NonceStore(Protocol):
+    @property
+    def mode(self) -> str: ...
     def issue(self, nonce: str, metadata: Dict[str, Any], ttl_seconds: int) -> None: ...
     def get_active(self, nonce: str) -> Optional[Dict[str, Any]]: ...
     def is_consumed(self, nonce: str) -> bool: ...
@@ -22,6 +24,8 @@ class NonceStore(Protocol):
 
 class InMemoryNonceStore:
     """Thread-safe in-memory nonce store with lazy TTL expiration."""
+
+    mode: str = "in_memory"
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -71,6 +75,7 @@ class InMemoryNonceStore:
 class RedisNonceStore:
     """Redis-backed nonce store for multi-instance Cloud Run deployments."""
 
+    mode: str = "redis"
     ACTIVE_PREFIX = "x402:active:"
     CONSUMED_PREFIX = "x402:consumed:"
 

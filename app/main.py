@@ -88,7 +88,7 @@ app.add_middleware(
     ],
 )
 
-mount_bazaar_x402_middleware(app)
+_BAZAAR_V2_ACTIVE = mount_bazaar_x402_middleware(app)
 
 preview_rate_limiter = SlidingWindowRateLimiter(
     max_requests=int(os.getenv("PREVIEW_RATE_LIMIT_PER_MIN", "30")),
@@ -269,15 +269,17 @@ async def serve_llms_txt():
         "## Core Endpoints\n"
         "- `GET /v1/infrastructure/catalog` (Free): Supported asset classes & live sub-oracle endpoints.\n"
         "- `POST /v1/infrastructure/preview` (Free): Run a live multi-layer physical risk preview for any WGS84 coordinate.\n"
+        "- `POST /api/v1/bazaar/assess-infra` (x402 v2 Bazaar, 0.005 USDC): CDP Facilitator multi-chain assessment (Base/Polygon/Arbitrum/Solana).\n"
+        "- `POST /mcp` (Streamable HTTP MCP): Model Context Protocol JSON-RPC 2.0 endpoint (`GET /mcp/tools` for tool catalog).\n"
         "- `POST /v1/infrastructure/assess` (x402, 0.015 USDC): Verified assessment with deterministic proof hash.\n"
         "- `POST /v1/terrain/analyze` (x402, 0.005 USDC): WGS84 terrain elevation & slope.\n"
         "- `POST /v1/weather/analyze` (x402, 0.005 USDC): Site micro-weather & atmospheric conditions.\n"
         "- `POST /v1/rf/coverage` (x402, 0.005 USDC): 5G/LTE & Starlink LEO connectivity redundancy.\n\n"
         "## A.GRID Ecosystem Sibling Oracles\n"
-        "- Security Gate x402 (Prompt Injection & Escrow Firewall): https://agent-security-gate-x402-7qxtp3324q-du.a.run.app/llms.txt\n"
-        "- EUDR Deforestation & TRACES-NT Compliance: https://eudragent.com/llms.txt\n"
-        "- Critical Minerals & Battery Passport Oracle: https://minerals-oracle-x402-7qxtp3324q-du.a.run.app/llms.txt\n"
-        "- CleanWeb Agent (RAG Scraping & Search): https://x402-cleanweb-agent-7qxtp3324q-du.a.run.app/llms.txt\n"
+        "- Security Gate x402 (Prompt Injection & Escrow Firewall): https://agent-security-gate-x402-212942243360.asia-northeast3.run.app/llms.txt\n"
+        "- EUDR Deforestation & TRACES-NT Compliance: https://eudr-compliance-agent-212942243360.asia-northeast3.run.app/llms.txt\n"
+        "- Critical Minerals & Battery Passport Oracle: https://minerals-oracle-x402-212942243360.asia-northeast3.run.app/llms.txt\n"
+        "- CleanWeb Agent (RAG Scraping & Search): https://x402-cleanweb-agent-212942243360.asia-northeast3.run.app/llms.txt\n"
     )
 
 
@@ -309,6 +311,10 @@ async def health_check():
         "solana_treasury_vault": SOLANA_ORACLE_VAULT,
         "evm_recipient_wallet": ORACLE_RECIPIENT_WALLET,
         "x402_verifier": "Active (Ed25519 & EIP-712)",
+        "settlement_capabilities": {
+            **X402Verifier.get_settlement_capabilities(),
+            "bazaar_v2_active": _BAZAAR_V2_ACTIVE,
+        },
     }
 
 
