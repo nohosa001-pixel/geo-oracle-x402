@@ -90,6 +90,9 @@ app.add_middleware(
 
 _BAZAAR_V2_ACTIVE = mount_bazaar_x402_middleware(app)
 
+from app.idempotency_middleware import install_idempotency_middleware
+install_idempotency_middleware(app)
+
 preview_rate_limiter = SlidingWindowRateLimiter(
     max_requests=int(os.getenv("PREVIEW_RATE_LIMIT_PER_MIN", "30")),
     window_seconds=60,
