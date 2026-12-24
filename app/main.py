@@ -457,14 +457,71 @@ class BazaarAssessRequest(InfrastructureAssessRequest):
 
 
 @app.post("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"])
-async def bazaar_assess_infra(req: BazaarAssessRequest):
+async def bazaar_assess_infra(req: BazaarAssessRequest, request: Request):
     """x402 v2 CDP Facilitator + Bazaar-discoverable Physical Infrastructure Risk Oracle ($0.005 USDC on Base/Polygon/Arbitrum/Solana)."""
+    if not (request.headers.get("payment-signature") or request.headers.get("x-payment")):
+        return JSONResponse(
+            status_code=402,
+            content={
+                "error": "Payment Required",
+                "detail": "Valid x402 PAYMENT-SIGNATURE header required (fail-closed guard).",
+            },
+        )
     return await _run_infrastructure_assessment(
         req=req,
         fee_paid=0.005,
         settlement_network="CDP_BAZAAR_X402_V2",
         preview=False,
     )
+
+
+@app.api_route("/.well-known/x402-payto.json", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/.well-known/x402-payto", methods=["GET", "HEAD"], include_in_schema=False)
+async def get_x402_payto_proof(request: Request):
+    """Out-of-band x402 payout address verification manifest (x402payto1)."""
+    domain = request.url.hostname or "geo-oracle-x402-212942243360.asia-northeast3.run.app"
+    solana_caip2 = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+    return {
+        "version": "x402payto1",
+        "domain": domain,
+        "service": "geo-oracle-x402",
+        "payTo": ORACLE_RECIPIENT_WALLET,
+        "networks": ["eip155:8453", "eip155:137", "eip155:42161", solana_caip2],
+        "entries": [
+            {"network": "eip155:8453", "scheme": "exact", "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "currency": "USDC", "payTo": ORACLE_RECIPIENT_WALLET},
+            {"network": "eip155:137", "scheme": "exact", "asset": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", "currency": "USDC", "payTo": ORACLE_RECIPIENT_WALLET},
+            {"network": "eip155:42161", "scheme": "exact", "asset": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", "currency": "USDC", "payTo": ORACLE_RECIPIENT_WALLET},
+            {"network": solana_caip2, "scheme": "exact", "asset": SOLANA_USDC_MINT, "currency": "USDC", "payTo": SOLANA_ORACLE_VAULT},
+        ],
+        "manifest": "/.well-known/x402.json",
+        "receiptDiscovery": "/.well-known/x402-receipt.json",
+    }
+
+
+@app.api_route("/.well-known/x402-receipt.json", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/.well-known/x402-receipt", methods=["GET", "HEAD"], include_in_schema=False)
+async def get_x402_receipt_manifest(request: Request):
+    """Cryptographic x402 delivery-receipt and attestation discovery manifest."""
+    domain = request.url.hostname or "geo-oracle-x402-212942243360.asia-northeast3.run.app"
+    base_url = f"https://{domain}"
+    return {
+        "version": "1.0.0",
+        "protocol": "x402-delivery-receipt",
+        "issuer": {
+            "id": f"did:web:{domain}",
+            "name": "A.GRID Geo Oracle (Physical Infrastructure Risk Hub)",
+            "domain": domain,
+            "url": base_url,
+        },
+        "deliveryReceipt": {
+            "supported": True,
+            "attestationFormat": "eip712+sha256",
+            "idempotencyHeader": "Idempotency-Key",
+        },
+        "supportedEndpoints": ["/api/v1/bazaar/assess-infra"],
+        "payToProof": "/.well-known/x402-payto.json",
+        "x402Manifest": "/.well-known/x402.json",
+    }
 
 
 @app.api_route("/.well-known/x402", methods=["GET", "HEAD"], tags=["Agent Standards"])
