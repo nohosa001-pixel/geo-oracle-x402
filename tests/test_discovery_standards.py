@@ -33,13 +33,29 @@ def test_geo_discovery_standards():
     r_fav = client.get("/favicon.ico")
     assert r_fav.status_code == 204
 
-    # Bazaar endpoint must validate coordinates cleanly (422, never 500) and accept valid payloads
+    # Bazaar endpoint must validate coordinates cleanly (422, never 500),
+    # enforce fail-closed 402 without payment header, and succeed when header is present
     r_bad = client.post("/api/v1/bazaar/assess-infra", json={"asset_id": "BAD", "latitude": 999.0, "longitude": 0.0})
     assert r_bad.status_code == 422
 
-    r_ok = client.post("/api/v1/bazaar/assess-infra", json={"asset_id": "DC-SINGAPORE-SG", "use_live_feed": False})
+    r_unpaid = client.post("/api/v1/bazaar/assess-infra", json={"asset_id": "DC-SINGAPORE-SG", "use_live_feed": False})
+    assert r_unpaid.status_code == 402
+
+    r_ok = client.post(
+        "/api/v1/bazaar/assess-infra",
+        json={"asset_id": "DC-SINGAPORE-SG", "use_live_feed": False},
+        headers={"payment-signature": "test-unit-payment-signature"},
+    )
     assert r_ok.status_code == 200
     assert r_ok.json()["asset"]["asset_id"] == "DC-SINGAPORE-SG"
+
+    r_payto = client.get("/.well-known/x402-payto.json")
+    assert r_payto.status_code == 200
+    assert r_payto.json()["version"] == "x402payto1"
+
+    r_receipt = client.get("/.well-known/x402-receipt.json")
+    assert r_receipt.status_code == 200
+    assert r_receipt.json()["protocol"] == "x402-delivery-receipt"
 
     # /health must expose settlement_capabilities (nonce_store_mode, facilitator_mode, bazaar_v2_active)
     r_health = client.get("/health")
