@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nohosa001-pixel/geo-oracle-x402",
+  "title": "A.GRID Geo Oracle (Physical Infrastructure Risk Hub)",
+  "description": "10-feed Earth physical & digital infra risk oracle (seismic, flood, DEM, 5G/Starlink) via x402.",
+  "version": "3.1.0",
+  "repository": {
+    "url": "https://github.com/nohosa001-pixel/geo-oracle-x402",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://geo-oracle-x402-212942243360.asia-northeast3.run.app/mcp"
+    }
+  ]
+}

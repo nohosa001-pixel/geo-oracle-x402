@@ -490,6 +490,16 @@ async def bazaar_assess_infra(req: BazaarAssessRequest, request: Request):
     )
 
 
+@app.api_route("/mcp/.well-known/glama.json", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/.well-known/glama.json", methods=["GET", "HEAD"], include_in_schema=False)
+async def get_glama_connector_claim():
+    """Glama MCP Connector domain/endpoint ownership verification manifest."""
+    return {
+        "$schema": "https://glama.ai/mcp/schemas/connector.json",
+        "claim": "glama_claim_Nf5uWf8vqxv9fqBmDDLb-oghyPNSJGgU",
+    }
+
+
 @app.api_route("/.well-known/x402-payto.json", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/.well-known/x402-payto", methods=["GET", "HEAD"], include_in_schema=False)
 async def get_x402_payto_proof(request: Request):
