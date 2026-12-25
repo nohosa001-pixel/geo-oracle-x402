@@ -456,7 +456,22 @@ class BazaarAssessRequest(InfrastructureAssessRequest):
     )
 
 
-@app.post("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"])
+@app.post(
+    "/api/v1/bazaar/assess-infra",
+    tags=["x402 Bazaar"],
+    openapi_extra={
+        "x-payment-info": {
+            "authMode": "payment-required",
+            "protocols": [
+                {"x402": {"network": "eip155:8453", "asset": "USDC"}},
+                {"x402": {"network": "eip155:137", "asset": "USDC"}},
+                {"x402": {"network": "eip155:42161", "asset": "USDC"}},
+                {"x402": {"network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "asset": "USDC"}},
+            ],
+            "price": {"mode": "fixed", "amount": "0.005", "currency": "USD"},
+        }
+    },
+)
 async def bazaar_assess_infra(req: BazaarAssessRequest, request: Request):
     """x402 v2 CDP Facilitator + Bazaar-discoverable Physical Infrastructure Risk Oracle ($0.005 USDC on Base/Polygon/Arbitrum/Solana)."""
     if not (request.headers.get("payment-signature") or request.headers.get("x-payment")):
