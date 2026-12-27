@@ -43,14 +43,15 @@ def mount_bazaar_x402_middleware(app: FastAPI) -> bool:
         routes = {
             "POST /api/v1/bazaar/assess-infra": RouteConfig(
                 accepts=[
-                    PaymentOption(scheme="exact", price="$0.005", network="eip155:8453", pay_to=pay_to),
-                    PaymentOption(scheme="exact", price="$0.005", network="eip155:137", pay_to=pay_to),
-                    PaymentOption(scheme="exact", price="$0.005", network="eip155:42161", pay_to=pay_to),
+                    PaymentOption(scheme="exact", price="$0.005", network="eip155:8453", pay_to=pay_to, max_timeout_seconds=240),
+                    PaymentOption(scheme="exact", price="$0.005", network="eip155:137", pay_to=pay_to, max_timeout_seconds=240),
+                    PaymentOption(scheme="exact", price="$0.005", network="eip155:42161", pay_to=pay_to, max_timeout_seconds=240),
                     PaymentOption(
                         scheme="exact",
                         price="$0.005",
                         network="solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
                         pay_to=solana_pay_to,
+                        max_timeout_seconds=240,
                     ),
                 ],
                 description=(
@@ -80,7 +81,41 @@ def mount_bazaar_x402_middleware(app: FastAPI) -> bool:
             )
         }
         app.add_middleware(PaymentMiddlewareASGI, routes=routes, server=server)
+        _mount_x402_cors_expose(app)
         return True
     except Exception as exc:
         logger.warning("Skipping Bazaar x402 middleware setup: %s", exc)
         return False
+
+
+def _mount_x402_cors_expose(app: FastAPI) -> None:
+    """Ensure browser/extension x402 agents can read PAYMENT-REQUIRED and Idempotency headers on 402/200."""
+    _expose = (
+        b"PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-REQUIRED, X-PAYMENT-RESPONSE, "
+        b"X-Idempotency-Key, X-Idempotency-Replayed, X-Idempotency-TTL-Seconds, "
+        b"X-Idempotency-Max-ValidBefore-Seconds, X-Idempotency-Store"
+    )
+
+    class _X402CorsExposeMiddleware:
+        def __init__(self, asgi_app):
+            self.asgi_app = asgi_app
+
+        async def __call__(self, scope, receive, send):
+            if scope.get("type") != "http":
+                await self.asgi_app(scope, receive, send)
+                return
+
+            async def _send(message):
+                if message.get("type") == "http.response.start":
+                    headers = list(message.get("headers") or [])
+                    names = {k.lower() for k, _ in headers}
+                    if b"access-control-allow-origin" not in names:
+                        headers.append((b"access-control-allow-origin", b"*"))
+                    if b"access-control-expose-headers" not in names:
+                        headers.append((b"access-control-expose-headers", _expose))
+                    message = {**message, "headers": headers}
+                await send(message)
+
+            await self.asgi_app(scope, receive, _send)
+
+    app.add_middleware(_X402CorsExposeMiddleware)
