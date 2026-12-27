@@ -12,6 +12,27 @@
 
 ---
 
+## ⚡ 10-Second 4-Chain x402 Quickstart (`$0.005` USDC · Coinbase CDP Bazaar Indexed)
+
+```bash
+npm install agrid-sdk
+export X402_EVM_PRIVATE_KEY="0x..."      # Base / Polygon / Arbitrum USDC (or X402_SOLANA_PRIVATE_KEY)
+```
+
+```typescript
+import { AgridClient } from "agrid-sdk";
+
+const agrid = new AgridClient();
+// Free preview (zero wallet): pass { preview: true }
+// Paid 4-chain Bazaar ($0.005 USDC, automatic Idempotency-Key): omit preview
+const res = await agrid.assessInfra({ asset_id: "DC-SINGAPORE-SG", use_live_feed: true });
+console.log(res.risk_grade, res.combined_risk_score);
+```
+
+- **Live Bazaar Endpoint (`4-Chain USDC`, `$0.005`, v2 `Idempotency-Key`):** `POST https://geo-oracle-x402-212942243360.asia-northeast3.run.app/api/v1/bazaar/assess-infra`
+
+---
+
 ## 1. Model Context Protocol (MCP) Server
 
 `geo-oracle-x402` implements the **Model Context Protocol (MCP JSON-RPC 2.0, `2024-11-05`)** via:
