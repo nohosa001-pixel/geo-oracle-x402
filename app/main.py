@@ -344,7 +344,7 @@ async def get_agent_card():
     """A2A standard agent-card.json manifest for Earth Physical Infrastructure Risk Hub."""
     return {
         "schema_version": "v1",
-        "name": "A.GRID Geo Oracle (Physical Infrastructure Risk Hub)",
+        "name": "geo-oracle-x402",
         "display_name": "A.GRID Earth Physical Infrastructure Risk Hub",
         "version": "3.0.0",
         "url": "https://geo-oracle-x402-212942243360.asia-northeast3.run.app",
