@@ -344,14 +344,53 @@ async def get_agent_card():
     """A2A standard agent-card.json manifest for Earth Physical Infrastructure Risk Hub."""
     return {
         "schema_version": "v1",
-        "name": "geo-oracle-x402",
+        "name": "A.GRID Geo Oracle (Physical Infrastructure Risk Hub)",
         "display_name": "A.GRID Earth Physical Infrastructure Risk Hub",
         "version": "3.0.0",
+        "url": "https://geo-oracle-x402-212942243360.asia-northeast3.run.app",
         "description": (
             "Evaluates real-time physical infrastructure risks for AI Data Centers, Ports, Mines, "
             "Power Grids, Subsea Cables, Farms, and Logistics Hubs by combining WGS84 terrain, "
             "micro-weather, 5G/Starlink connectivity redundancy, and live seismic & climate sub-oracles."
         ),
+        "provider": {
+            "organization": "A.GRID Protocol",
+            "url": "https://geo-oracle-x402-212942243360.asia-northeast3.run.app",
+        },
+        "capabilities": {
+            "streaming": False,
+            "pushNotifications": False,
+            "stateTransitionHistory": True,
+        },
+        "defaultInputModes": ["application/json"],
+        "defaultOutputModes": ["application/json"],
+        "authentication": {
+            "schemes": ["x402"],
+            "credentials": "Permissionless HTTP 402 (x402) USDC micropayments ($0.005-$0.015/call) across Base, Polygon, Arbitrum, and Solana.",
+        },
+        "skills": [
+            {
+                "id": "assess_physical_infrastructure",
+                "name": "10-Feed Physical & Digital Infrastructure Risk Assessment",
+                "description": "Combines USGS seismic, NASA EONET, Copernicus DEM, Open-Meteo/Wet-Bulb, ECMWF GloFAS flood, PeeringDB DC/IXP, subsea cables, and Starlink orbital redundancy into a single CLEAR/CAUTION/REROUTE/HOLD_COMPLIANCE decision.",
+                "tags": ["geospatial", "infrastructure", "seismic", "flood", "x402"],
+                "examples": ["Assess physical infrastructure risk for a data center at (37.5665, 126.9780)"],
+            },
+            {
+                "id": "preview_infrastructure_risk",
+                "name": "Free Infrastructure Risk Preview",
+                "description": "Returns a free coarse-grained risk grade preview before committing to a paid x402 verified assessment.",
+                "tags": ["preview", "free", "geospatial"],
+                "examples": ["Preview physical risk grade for Port of Rotterdam"],
+            },
+            {
+                "id": "federated_climate_and_seismic_oracles",
+                "name": "Federated Climate & Seismic Sub-Oracle Routing",
+                "description": "Correlates real-time USGS seismic disruption and ECMWF/NASA POWER climate consensus for multi-waypoint supply chains.",
+                "tags": ["climate", "earthquake", "supply-chain"],
+                "examples": ["Check seismic and climate disruption risk along a Pacific maritime route"],
+            },
+        ],
         "endpoints": {
             "free_catalog": "/v1/infrastructure/catalog",
             "free_assets": "/v1/infrastructure/assets",
