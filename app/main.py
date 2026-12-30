@@ -495,6 +495,35 @@ class BazaarAssessRequest(InfrastructureAssessRequest):
     )
 
 
+@app.get("/api/v1/federation/cleanweb-intel", tags=["Agent Standards"])
+async def get_geo_cleanweb_intel(refresh: bool = False):
+    """Returns CleanWeb's quarantined multi-domain intelligence feed (policy, economics, science, tech) synced for Geo Oracle."""
+    from app.cleanweb_intel_consumer import GEO_CLEANWEB_INTEL
+    if refresh:
+        return GEO_CLEANWEB_INTEL.sync_now()
+    return GEO_CLEANWEB_INTEL.get_cached()
+
+
+@app.get("/api/v1/bazaar/assess-infra", tags=["x402 Bazaar"], include_in_schema=False)
+async def bazaar_assess_infra_info():
+    """Read-only x402 Bazaar descriptor (eliminates HTTP 405 for directory & liveness crawlers)."""
+    return {
+        "status": "ready",
+        "protocol": "x402",
+        "x402Version": 2,
+        "endpoint": "/api/v1/bazaar/assess-infra",
+        "method": "POST",
+        "price_usdc": "0.005",
+        "currency": "USDC",
+        "networks": ["eip155:8453", "eip155:137", "eip155:42161", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"],
+        "payTo": ORACLE_RECIPIENT_WALLET,
+        "description": "Earth Physical Infrastructure Risk Oracle (seismic, climate, DEM, 5G/Starlink, and CleanWeb disruption alerts).",
+        "example_post_body": {"asset_id": "DC-SINGAPORE-SG", "asset_type": "DATA_CENTER", "latitude": 1.3521, "longitude": 103.8198},
+        "x402_manifest": "/.well-known/x402.json",
+        "payToProof": "/.well-known/x402-payto.json",
+    }
+
+
 @app.post(
     "/api/v1/bazaar/assess-infra",
     tags=["x402 Bazaar"],
