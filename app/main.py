@@ -191,11 +191,22 @@ app.include_router(mcp_router)
 @app.get("/", tags=["Earth Infrastructure Hub"])
 async def root_info():
     """Returns Earth Physical Infrastructure Risk Hub metadata and active oracle catalog."""
-    return {
-        "service": "geo-oracle-x402",
-        "name": "A.GRID Earth Physical Infrastructure Risk Hub",
-        "version": "3.0.0",
-        "live_sync_daemon": "ACTIVE",
+    return JSONResponse(
+        content={
+            "service": "geo-oracle-x402",
+            "name": "A.GRID Earth Physical Infrastructure Risk Hub",
+            "version": "3.0.0",
+            "x402Version": 2,
+            "payTo": ORACLE_RECIPIENT_WALLET,
+            "solanaPayTo": SOLANA_ORACLE_VAULT,
+            "price_usdc": "0.005",
+            "amount": "5000",
+            "currency": "USDC",
+            "networks": ["eip155:8453", "eip155:137", "eip155:42161", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"],
+            "payToProof": "/.well-known/x402-payto.json",
+            "x402Manifest": "/.well-known/x402.json",
+            "agentCard": "/.well-known/agent-card.json",
+            "live_sync_daemon": "ACTIVE",
         "connected_sub_oracles": {
             "seismic": SEISMIC_ORACLE_URL,
             "climate": CLIMATE_ORACLE_URL,
@@ -255,11 +266,14 @@ async def root_info():
             "sitemap_xml": "/sitemap.xml",
             "agent_card": "/.well-known/agent-card.json",
             "x402_manifest": "/.well-known/x402.json",
+            "x402_payto_proof": "/.well-known/x402-payto.json",
             "google_ap2_manifest": "/.well-known/ap2.json",
             "openapi_docs": "/docs",
             "live_sync_telemetry": "/v1/system/sync-status",
         },
-    }
+        },
+        headers={"Vary": "Accept"},
+    )
 
 
 @app.get("/llms.txt", response_class=PlainTextResponse, tags=["Agent Standards"])
